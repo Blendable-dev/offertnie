@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Inter';src:url('fonts/Inter-VariableFont_opsz_wght.ttf') format('truetype-variations');font-weight:100 900;font-style:normal;font-display:swap;}
+@font-face{font-family:'Inter';src:url('fonts/Inter-Italic-VariableFont_opsz_wght.ttf') format('truetype-variations');font-weight:100 900;font-style:italic;font-display:swap;}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;height:100%;}
+body{font-family:'Inter',system-ui,sans-serif;background:#0c0d16;color:#f5f6ff;-webkit-font-smoothing:antialiased;overflow:hidden;}
+.edt{outline:none;}
+.edt:focus{outline:2px solid rgba(107,112,222,.55);outline-offset:3px;border-radius:3px;}
+.edt:empty:before{content:attr(data-ph);color:#b8bcc9;pointer-events:none;}
+.edt ul{margin:.25em 0;padding-left:1.15em;}
+.edt ol{margin:.25em 0;padding-left:1.25em;}
+.edt li{margin:.18em 0;}
+.edt p{margin:0 0 .55em 0;}
+.edt p:last-child{margin-bottom:0;}
+.edt b,.edt strong{font-weight:700;}
+.scroll::-webkit-scrollbar{width:12px;height:12px;}
+.scroll::-webkit-scrollbar-thumb{background:#2b2d43;border-radius:8px;border:3px solid #0c0d16;}
+.scroll::-webkit-scrollbar-track{background:transparent;}
+.tbtn{transition:background .12s,color .12s,filter .12s;}
+.pagelink{transition:background .12s;}
+@media print{
+  @page{size:1320px 743px;margin:0;}
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}
+  html,body{overflow:visible!important;height:auto!important;background:#fff!important;}
+  .topbar,.sidebar,.fmtbar,.modalwrap,.pagetools,.addrow,.no-print{display:none!important;}
+  .workspace{display:block!important;}
+  .scroll{overflow:visible!important;position:static!important;padding:0!important;background:#fff!important;}
+  .stack{gap:0!important;}
+  .slot{width:1320px!important;height:743px!important;margin:0!important;box-shadow:none!important;page-break-after:always;break-after:page;}
+  .frame{transform:none!important;}
+  .edt{outline:none!important;}
+  .edt:empty:before{content:''!important;}
+}
+</style>
+</helmet>
+<div class="approot">{{ app }}</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:&quot;100%&quot;,&quot;height&quot;:&quot;100%&quot;}}">
+const h = React.createElement;
+const uid = () => Math.random().toString(36).slice(2,9);
+
+/* ---------- inline rich-text editable ---------- */
+function Editable(props){
+  const ref = React.useRef(null);
+  const focused = React.useRef(false);
+  React.useEffect(() => {
+    const el = ref.current;
+    if (el && !focused.current && el.innerHTML !== (props.html || '')) el.innerHTML = props.html || '';
+  });
+  return h(props.tag || 'div', {
+    ref,
+    contentEditable: true,
+    spellCheck: false,
+    suppressContentEditableWarning: true,
+    'data-ph': props.placeholder || '',
+    className: 'edt',
+    style: props.style,
+    onFocus: () => { focused.current = true; if (props.onFocusField) props.onFocusField(); },
+    onBlur: (e) => { focused.current = false; props.onChange(e.currentTarget.innerHTML); }
+  });
+}
+
+/* ---------- photo slot ---------- */
+function Photo(props){
+  const inputRef = React.useRef(null);
+  const pick = () => inputRef.current && inputRef.current.click();
+  const onFile = (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => props.onChange(r.result);
+    r.readAsDataURL(f);
+  };
+  return h('div', {
+    onClick: pick,
+    title: 'Click to upload a photo',
+    style: {
+      width: props.size, height: props.size, borderRadius: '50%', cursor: 'pointer',
+      flexShrink: 0, overflow: 'hidden', background: props.src ? '#000' : '#dfe2ec',
+      backgroundImage: props.src ? `url(${props.src})` : 'none',
+      backgroundSize: 'cover', backgroundPosition: 'center',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      color: '#8a90a3', fontSize: props.size * 0.34, fontWeight: 600
+    }
+  },
+    props.src ? null : '+',
+    h('input', { ref: inputRef, type: 'file', accept: 'image/*', onChange: onFile, style: { display: 'none' } })
+  );
+}
+
+/* ---------- Blendable logo ---------- */
+function Logo(props){
+  const mono = props.mono;
+  const back = mono ? '#ffffff' : '#3b5be9';
+  const front = mono ? '#ffffff' : '#7b5ce0';
+  const txt = mono ? '#ffffff' : '#2f4fe0';
+  const s = props.scale || 1;
+  return h('div', { style: { display: 'flex', alignItems: 'center', gap: 13 * s } },
+    h('svg', { width: 38 * s, height: 36 * s, viewBox: '0 0 44 42', fill: 'none' },
+      h('rect', { x: 4, y: 13, width: 23, height: 23, rx: 7, fill: back, opacity: mono ? 0.72 : 1 }),
+      h('rect', { x: 17, y: 6, width: 23, height: 23, rx: 7, fill: front })
+    ),
+    h('span', { style: { fontSize: 27 * s, fontWeight: 700, letterSpacing: '-0.01em', color: txt } }, 'Blendable')
+  );
+}
+
+/* ---------- template registry ---------- */
+const TEMPLATES = {
+  cover:   { name: 'Cover',            blurb: 'Gradient title page' },
+  oneCol:  { name: 'Section · 1 col',  blurb: 'Heading + single text column' },
+  twoCol:  { name: 'Section · 2 col',  blurb: 'Heading + two text columns' },
+  overview:{ name: 'Overview',         blurb: 'Two columns + contact card' },
+  pricing: { name: 'Pricing',          blurb: 'Cards + total bar' },
+  contact: { name: 'Contact',          blurb: 'Question + contact cards' }
+};
+const TEMPLATE_ORDER = ['cover','oneCol','twoCol','overview','pricing','contact'];
+
+function blankPage(type){
+  const base = { id: uid(), type };
+  if (type === 'cover')    return { ...base, title: 'Project name', subtitle: 'Proposal — Company A & Company B', date: 'January 2025' };
+  if (type === 'oneCol')   return { ...base, heading: 'Section title', body: '<p>Write your content here…</p>' };
+  if (type === 'twoCol')   return { ...base, heading: 'Section title', left: '<p>Left column…</p>', right: '<p>Right column…</p>' };
+  if (type === 'overview') return { ...base, left: '<p>Introduction…</p>', rightHeading: 'Key points', right: '<ul><li>Point one</li><li>Point two</li></ul>', contact: { photo: '', name: 'Name — Role', email: 'name@company.com', phone: '+31 (0)6 00000000' } };
+  if (type === 'pricing')  return { ...base, heading: 'Pricing', intro: '<p>These are estimates for the project.</p>', cards: [ { id: uid(), title: 'Work package', body: '<ul><li>Description of the work</li></ul>' } ], totalLabel: 'Total excl. VAT.', totalValue: '€0,-' };
+  if (type === 'contact')  return { ...base, heading: 'Questions?', body: '<p>We believe in open collaboration. Reach out any time.</p>', contact: { photo: '', name: 'Name', email: 'name@company.com', phone: '+31 (0)6 00000000' }, addressTitle: 'Or visit us:', address: '<p>Street 1<br>0000AA City</p>' };
+  return base;
+}
+
+/* ---------- sample proposal ---------- */
+function sampleProposal(){
+  return {
+    id: uid(),
+    name: 'Millbeck — SIM Management Platform',
+    pages: [
+      { id: uid(), type: 'cover', title: 'Millbeck - SIM Management Platform', subtitle: 'Proposal - Blendable &amp; Millbeck', date: '20 January 2025' },
+      { id: uid(), type: 'overview',
+        left: '<p>This proposal outlines the development of the <b>Millbeck SIM Management Platform</b> a modern web-based platform designed to replace the current Excel-based operational system. The solution will provide a scalable, secure, and efficient foundation for managing SIMs, customers, tariffs, and services while integrating with existing business systems (Xero, Zoey, Cin7 Core) and SIM supplier APIs.</p><p><b>Key Highlights</b></p><ul><li><b>Technology Stack</b>: React + Vite (Frontend), Supabase (Backend)</li><li><b>Development Approach</b>: Professional CI/CD pipeline with comprehensive testing and security</li><li><b>Workflow</b>: Open sprints (2-4 weeks) with Kanban board</li><li><b>Phases</b>: Core System (Phase 1) + Future Enhancements (Phase 2+)</li></ul>',
+        rightHeading: 'Business Objectives',
+        right: '<ul><li><b>Operational Efficiency:</b> Replace time-consuming Excel-based processes with automated workflows</li><li><b>Data Integrity:</b> Centralize data management with proper validation and constraints</li><li><b>Scalability</b>: Support business growth with a modern, scalable architecture</li><li><b>Integration</b>: Seamlessly connect with existing business systems and supplier APIs</li><li><b>Automation</b>: Automate SIM usage alerts and email notifications</li><li><b>Reporting</b>: Provide real-time dashboards and analytics for decision-making</li></ul>',
+        contact: { photo: '', name: 'Jochem Toolenaar - Tech lead', email: 'info@blendable.dev', phone: '+31 (0)6 15886399' } },
+      { id: uid(), type: 'oneCol', heading: 'Phases',
+        body: '<p>The Millbeck SIM Management System will be developed in phases, with Phase 1 focusing on building the core internal operational platform to replace the Excel-based system.</p><p><b>Phase 1 - Core System (This Proposal)</b></p><p>Internal SIM/service management system, usage alerts &amp; email automation, integrations (Xero, Zoey, Cin7 Core, SIM suppliers), data migration from Excel, and professional CI/CD setup.</p><p><b>Phase 2 - Future Work (Out of Scope)</b></p><p>Customer onboarding process, customer-facing portal, and advanced features. These will be scoped and priced separately.</p>' },
+      { id: uid(), type: 'twoCol', heading: 'Phase 1 - Core systems',
+        left: '<p>Phase 1 delivers seven interconnected systems that together form a complete operational platform:</p><p><b>Customer &amp; Account Management</b></p><ul><li>Complete customer lifecycle management with account manager assignment and Xero integration.</li></ul><p><b>SIM Management</b></p><ul><li>Full SIM lifecycle management including creation, provisioning, status tracking and bulk import.</li></ul><p><b>Tariff Management</b></p><ul><li>Tariff plan management with versioning and Zoey integration for automatic tariff sync.</li></ul>',
+        right: '<p><b>Reporting &amp; Dashboards</b></p><ul><li>Management and account manager dashboards with key metrics, visualizations, and periodic reporting.</li></ul><p><b>SIM Usage Alerts &amp; Email Automation</b></p><ul><li>Automated usage data collection, threshold-based alerts, and email notification system.</li></ul><p><b>Data Migration</b></p><ul><li>Comprehensive tools for migrating Excel-based data with validation, cleaning, and audit reporting.</li></ul>' },
+      { id: uid(), type: 'pricing', heading: 'Pricing',
+        intro: '<p>These are estimates for Phase 1 of the project.</p><p><b>On design:</b> We have not touched on design in this proposal. We will use AI-Assisted design based on a chosen template that incorporates Millbeck branding.</p>',
+        cards: [
+          { id: uid(), title: 'Platform developement', body: '<ul><li>Development of the entire platform as described in this proposal and the SRD document</li><li>Any extra functionality that arise during the sprints that is needed for the goals described in this document</li></ul>' },
+          { id: uid(), title: 'CI/CD setup / Testing', body: '<ul><li>setting up the ci/cd pipeline</li><li>writing tests and making sure the code is stable and bug free</li></ul>' },
+          { id: uid(), title: 'Deployment', body: '<ul><li>Creating a production ready build that is stable and can be monitored</li></ul>' }
+        ],
+        totalLabel: 'Totaal Ex. BTW.', totalValue: '€21.500,-' },
+      { id: uid(), type: 'contact', heading: 'Questions?',
+        body: '<p>We believe in the power of collaboration between our team, our clients, and their stakeholders. We encourage open dialogue, idea sharing, and iterative feedback to co-create innovative solutions.</p>',
+        contact: { photo: '', name: 'Jochem Toolenaar', email: 'info@blendable.dev', phone: '06 158 863 99' },
+        addressTitle: 'Or visit us:', address: '<p>Vechtclub XL – Europalaan 2b<br>3526KS Utrecht</p>' }
+    ]
+  };
+}
+
+const STORE_KEY = 'blendable.proposal.current.v1';
+
+class Component extends DCLogic {
+  constructor(props){
+    super(props);
+    let p = null;
+    try { const raw = localStorage.getItem(STORE_KEY); if (raw) p = JSON.parse(raw); } catch(e){}
+    if (!p) p = sampleProposal();
+    this.state = { proposal: p, scale: 0.62, showPicker: false, activePage: p.pages[0] ? p.pages[0].id : null };
+    this.scrollRef = React.createRef();
+  }
+
+  componentDidMount(){
+    this.fit();
+    this._ro = new ResizeObserver(() => this.fit());
+    if (this.scrollRef.current) this._ro.observe(this.scrollRef.current);
+    window.addEventListener('resize', this._fitH = () => this.fit());
+  }
+  componentWillUnmount(){ if (this._ro) this._ro.disconnect(); window.removeEventListener('resize', this._fitH); }
+
+  fit(){
+    const el = this.scrollRef.current; if (!el) return;
+    const avail = el.clientWidth - 96;
+    const s = Math.min(1, Math.max(0.25, avail / 1320));
+    if (Math.abs(s - this.state.scale) > 0.005) this.setState({ scale: s });
+  }
+
+  persist(p){ try { localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch(e){} }
+  setProposal(updater){
+    this.setState(st => {
+      const p = typeof updater === 'function' ? updater(st.proposal) : updater;
+      this.persist(p);
+      return { proposal: p };
+    });
+  }
+
+  updatePage(id, patch){
+    this.setProposal(p => ({ ...p, pages: p.pages.map(pg => pg.id === id ? { ...pg, ...patch } : pg) }));
+  }
+  updateNested(id, key, subpatch){
+    this.setProposal(p => ({ ...p, pages: p.pages.map(pg => pg.id === id ? { ...pg, [key]: { ...pg[key], ...subpatch } } : pg) }));
+  }
+  addPage(type){
+    const pg = blankPage(type);
+    this.setProposal(p => ({ ...p, pages: [...p.pages, pg] }));
+    this.setState({ showPicker: false, activePage: pg.id });
+    setTimeout(() => this.scrollToPage(pg.id), 60);
+  }
+  deletePage(id){
+    this.setProposal(p => ({ ...p, pages: p.pages.filter(pg => pg.id !== id) }));
+  }
+  duplicatePage(id){
+    this.setProposal(p => {
+      const i = p.pages.findIndex(pg => pg.id === id);
+      const copy = JSON.parse(JSON.stringify(p.pages[i])); copy.id = uid();
+      if (copy.cards) copy.cards = copy.cards.map(c => ({ ...c, id: uid() }));
+      const pages = [...p.pages]; pages.splice(i + 1, 0, copy);
+      return { ...p, pages };
+    });
+  }
+  movePage(id, dir){
+    this.setProposal(p => {
+      const i = p.pages.findIndex(pg => pg.id === id);
+      const j = i + dir; if (j < 0 || j >= p.pages.length) return p;
+      const pages = [...p.pages]; const [x] = pages.splice(i, 1); pages.splice(j, 0, x);
+      return { ...p, pages };
+    });
+  }
+  scrollToPage(id){
+    const el = document.getElementById('slot-' + id);
+    const sc = this.scrollRef.current;
+    if (el && sc) sc.scrollTo({ top: el.offsetTop - 24, behavior: 'smooth' });
+    this.setState({ activePage: id });
+  }
+
+  /* ---------- file ops ---------- */
+  newProposal(){
+    if (!confirm('Start a new empty proposal? Unsaved changes are kept in the JSON you exported.')) return;
+    const p = { id: uid(), name: 'Untitled proposal', pages: [ blankPage('cover') ] };
+    this.setProposal(p); this.setState({ activePage: p.pages[0].id });
+  }
+  loadSample(){
+    if (!confirm('Load the sample Millbeck proposal? This replaces the current document.')) return;
+    const p = sampleProposal(); this.setProposal(p); this.setState({ activePage: p.pages[0].id });
+  }
+  saveJSON(){
+    const p = this.state.proposal;
+    const blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    const safe = (p.name || 'proposal').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
+    a.href = URL.createObjectURL(blob); a.download = (safe || 'proposal') + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  loadJSON(e){
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const p = JSON.parse(r.result);
+        if (!p.pages) throw new Error('not a proposal');
+        if (!p.id) p.id = uid();
+        this.setProposal(p); this.setState({ activePage: p.pages[0] ? p.pages[0].id : null });
+      } catch(err){ alert('Could not read that file as a proposal JSON.'); }
+    };
+    r.readAsText(f); e.target.value = '';
+  }
+  exportPDF(){ window.print(); }
+  exec(cmd){ document.execCommand(cmd, false, null); }
+
+  /* ================= RENDER ================= */
+  renderVals(){
+    const { proposal, scale, showPicker, activePage } = this.state;
+    const onField = (id) => () => { if (this.state.activePage !== id) this.setState({ activePage: id }); };
+
+    /* ----- chrome ----- */
+    const topbar = h('div', { className: 'topbar', style: tbWrap },
+      h('div', { style: { display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 } },
+        h(Logo, { scale: 0.62 }),
+        h('div', { style: { width: 1, height: 26, background: '#2b2d43' } }),
+        h(Editable, {
+          html: proposal.name, placeholder: 'Proposal name', tag: 'div',
+          onChange: (v) => this.setProposal(p => ({ ...p, name: v.replace(/<[^>]+>/g, '') })),
+          style: { fontWeight: 600, fontSize: 15, color: '#f5f6ff', minWidth: 120, maxWidth: 360, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
+        })
+      ),
+      h('div', { className: 'fmtbar', style: { display: 'flex', alignItems: 'center', gap: 6, marginLeft: 'auto' } },
+        fmtBtn('B', 'Bold (⌘B)', () => this.exec('bold'), { fontWeight: 800 }),
+        fmtBtn('•—', 'Bullet list', () => this.exec('insertUnorderedList')),
+        h('div', { style: { width: 1, height: 22, background: '#2b2d43', margin: '0 4px' } }),
+        ghostBtn('New', () => this.newProposal()),
+        labelBtn('Load JSON', (e) => this.loadJSON(e)),
+        ghostBtn('Save JSON', () => this.saveJSON()),
+        primaryBtn('Export PDF', () => this.exportPDF())
+      )
+    );
+
+    /* ----- sidebar ----- */
+    const sidebar = h('div', { className: 'sidebar', style: sbWrap },
+      h('div', { style: { padding: '14px 14px 8px', fontSize: 11, fontWeight: 600, letterSpacing: '.07em', textTransform: 'uppercase', color: '#9ea1bd' } }, `Pages · ${proposal.pages.length}`),
+      h('div', { className: 'scroll', style: { flex: 1, overflowY: 'auto', padding: '0 8px' } },
+        proposal.pages.map((pg, i) => {
+          const active = pg.id === activePage;
+          return h('div', { key: pg.id, className: 'pagelink', onClick: () => this.scrollToPage(pg.id),
+            style: { display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', borderRadius: 10, cursor: 'pointer', marginBottom: 4, background: active ? '#2b2d43' : 'transparent' } },
+            h('div', { style: { width: 26, height: 18, borderRadius: 4, flexShrink: 0, background: pg.type === 'cover' ? 'linear-gradient(120deg,#3b5be9,#9466f2)' : (pg.type === 'pricing' || pg.type === 'contact' ? '#e9ebf2' : '#fff'), boxShadow: 'inset 0 0 0 1px #00000018' } }),
+            h('div', { style: { minWidth: 0, flex: 1 } },
+              h('div', { style: { fontSize: 12.5, fontWeight: 600, color: active ? '#fff' : '#d8d9e8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, pageLabel(pg)),
+              h('div', { style: { fontSize: 10.5, color: '#73788f' } }, `${i + 1} · ${TEMPLATES[pg.type].name}`)
+            )
+          );
+        })
+      ),
+      h('div', { style: { padding: 10, borderTop: '1px solid #1c1d2b' } },
+        h('button', { className: 'tbtn', onClick: () => this.setState({ showPicker: true }),
+          style: { width: '100%', padding: '11px', borderRadius: 10, border: 'none', cursor: 'pointer', background: '#6b70de', color: '#fff', fontWeight: 600, fontSize: 13.5, fontFamily: 'inherit' } }, '+  Add page'),
+        h('button', { className: 'tbtn', onClick: () => this.loadSample(),
+          style: { width: '100%', marginTop: 7, padding: '8px', borderRadius: 9, border: '1px solid #2b2d43', cursor: 'pointer', background: 'transparent', color: '#9ea1bd', fontWeight: 500, fontSize: 12, fontFamily: 'inherit' } }, 'Load sample')
+      )
+    );
+
+    /* ----- pages ----- */
+    const slotW = 1320 * scale, slotH = 743 * scale;
+    const stack = h('div', { className: 'stack', style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 28, padding: '40px 0 120px' } },
+      proposal.pages.map((pg, i) => h('div', { key: pg.id, id: 'slot-' + pg.id, className: 'slot',
+        style: { width: slotW, height: slotH, position: 'relative', flexShrink: 0, boxShadow: '0 8px 40px rgba(0,0,0,.45)', borderRadius: 4 * scale } },
+        h('div', { className: 'frame', style: { width: 1320, height: 743, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'absolute', top: 0, left: 0 } },
+          this.renderPage(pg, onField)
+        ),
+        this.pageTools(pg, i, proposal.pages.length)
+      ))
+    );
+
+    const workspace = h('div', { className: 'workspace', style: { display: 'flex', flex: 1, minHeight: 0 } },
+      sidebar,
+      h('div', { ref: this.scrollRef, className: 'scroll', style: { flex: 1, overflowY: 'auto', background: '#0c0d16' } }, stack)
+    );
+
+    const app = h('div', { style: { display: 'flex', flexDirection: 'column', height: '100vh' } },
+      topbar, workspace,
+      showPicker ? this.picker() : null
+    );
+    return { app };
+  }
+
+  pageTools(pg, i, n){
+    const btn = (label, title, fn, danger) => h('button', { className: 'tbtn', title, onClick: (e) => { e.stopPropagation(); fn(); },
+      style: { width: 30, height: 30, borderRadius: 8, border: 'none', cursor: 'pointer', background: '#171826ee', color: danger ? '#ff8a8a' : '#d8d9e8', fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(6px)' } }, label);
+    return h('div', { className: 'pagetools no-print', style: { position: 'absolute', top: 10, right: 10, display: 'flex', gap: 6, zIndex: 5 } },
+      btn('↑', 'Move up', () => this.movePage(pg.id, -1)),
+      btn('↓', 'Move down', () => this.movePage(pg.id, 1)),
+      btn('⧉', 'Duplicate', () => this.duplicatePage(pg.id)),
+      n > 1 ? btn('✕', 'Delete page', () => { if (confirm('Delete this page?')) this.deletePage(pg.id); }, true) : null
+    );
+  }
+
+  picker(){
+    return h('div', { className: 'modalwrap', onClick: () => this.setState({ showPicker: false }),
+      style: { position: 'fixed', inset: 0, background: '#06070caa', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 } },
+      h('div', { onClick: (e) => e.stopPropagation(),
+        style: { width: 620, maxWidth: '92vw', background: '#11121d', borderRadius: 16, padding: 24, boxShadow: '0 24px 70px rgba(0,0,0,.6)', border: '1px solid #20223a' } },
+        h('div', { style: { fontSize: 17, fontWeight: 700, marginBottom: 4 } }, 'Add a page'),
+        h('div', { style: { fontSize: 13, color: '#9ea1bd', marginBottom: 18 } }, 'Pick a template. You can edit every word afterwards.'),
+        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 } },
+          TEMPLATE_ORDER.map(type => h('button', { key: type, className: 'tbtn', onClick: () => this.addPage(type),
+            style: { textAlign: 'left', padding: 14, borderRadius: 12, border: '1px solid #20223a', background: '#171826', cursor: 'pointer', display: 'flex', gap: 12, alignItems: 'center', fontFamily: 'inherit' } },
+            h('div', { style: { width: 56, height: 34, borderRadius: 6, flexShrink: 0, overflow: 'hidden', boxShadow: 'inset 0 0 0 1px #ffffff14' } }, miniThumb(type)),
+            h('div', null,
+              h('div', { style: { fontWeight: 600, fontSize: 13.5, color: '#f5f6ff' } }, TEMPLATES[type].name),
+              h('div', { style: { fontSize: 11.5, color: '#9ea1bd', marginTop: 2 } }, TEMPLATES[type].blurb)
+            )
+          ))
+        ),
+        h('button', { className: 'tbtn', onClick: () => this.setState({ showPicker: false }),
+          style: { marginTop: 18, padding: '9px 16px', borderRadius: 10, border: '1px solid #2b2d43', background: 'transparent', color: '#9ea1bd', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13 } }, 'Cancel')
+      )
+    );
+  }
+
+  /* ---------- page renderers ---------- */
+  renderPage(pg, onField){
+    const f = onField(pg.id);
+    const E = (key, opts={}) => h(Editable, { html: pg[key], onChange: (v) => this.updatePage(pg.id, { [key]: v }), onFocusField: f, ...opts });
+    if (pg.type === 'cover')    return this.pgCover(pg, f);
+    if (pg.type === 'oneCol')   return this.pgOneCol(pg, E);
+    if (pg.type === 'twoCol')   return this.pgTwoCol(pg, E);
+    if (pg.type === 'overview') return this.pgOverview(pg, E, f);
+    if (pg.type === 'pricing')  return this.pgPricing(pg, E, f);
+    if (pg.type === 'contact')  return this.pgContact(pg, E, f);
+    return null;
+  }
+
+  pgCover(pg, f){
+    const wrap = { width: 1320, height: 743, background: 'linear-gradient(118deg,#3a5be8 0%,#6259e2 52%,#9466f2 100%)', position: 'relative', fontFamily: 'Inter,sans-serif' };
+    return h('div', { style: wrap },
+      h('div', { style: { position: 'absolute', left: 72, top: 300, right: 72 } },
+        h(Editable, { html: pg.title, onChange: (v) => this.updatePage(pg.id, { title: v }), onFocusField: f, placeholder: 'Project title',
+          style: { fontSize: 60, fontWeight: 800, lineHeight: 1.04, color: '#fff', letterSpacing: '-0.015em' } }),
+        h(Editable, { html: pg.subtitle, onChange: (v) => this.updatePage(pg.id, { subtitle: v }), onFocusField: f, placeholder: 'Subtitle',
+          style: { fontSize: 24, fontWeight: 700, color: 'rgba(255,255,255,.92)', marginTop: 16 } })
+      ),
+      h(Editable, { html: pg.date, onChange: (v) => this.updatePage(pg.id, { date: v }), onFocusField: f, placeholder: 'Date',
+        style: { position: 'absolute', left: 72, bottom: 60, fontSize: 22, fontWeight: 700, color: '#fff' } }),
+      h('div', { style: { position: 'absolute', right: 64, bottom: 56 } }, h(Logo, { mono: true, scale: 1.04 }))
+    );
+  }
+
+  lightWrap(grey){
+    return { width: 1320, height: 743, background: grey ? '#f2f2f3' : '#ffffff', position: 'relative', padding: '64px 72px', fontFamily: 'Inter,sans-serif', color: '#111219' };
+  }
+  heading(node){ return h('div', { style: { fontSize: 52, fontWeight: 800, letterSpacing: '-0.02em', color: '#0b0c10', lineHeight: 1.05 } }, node); }
+  bodyStyle(){ return { fontSize: 17, lineHeight: 1.58, color: '#1d1f2a', fontWeight: 400 }; }
+  pageLogo(){ return h('div', { style: { position: 'absolute', right: 64, bottom: 52 } }, h(Logo, { scale: 0.92 })); }
+
+  pgOneCol(pg, E){
+    return h('div', { style: this.lightWrap(false) },
+      this.heading(E('heading', { tag: 'div', placeholder: 'Section title', style: { fontSize: 52, fontWeight: 800, letterSpacing: '-0.02em', color: '#0b0c10', lineHeight: 1.05 } })),
+      h('div', { style: { marginTop: 40, width: 600 } }, E('body', { placeholder: 'Write content…', style: this.bodyStyle() })),
+      this.pageLogo()
+    );
+  }
+
+  pgTwoCol(pg, E){
+    return h('div', { style: this.lightWrap(false) },
+      E('heading', { tag: 'div', placeholder: 'Section title', style: { fontSize: 52, fontWeight: 800, letterSpacing: '-0.02em', color: '#0b0c10', lineHeight: 1.05 } }),
+      h('div', { style: { marginTop: 40, display: 'flex', gap: 64 } },
+        h('div', { style: { flex: 1 } }, E('left', { placeholder: 'Left column…', style: this.bodyStyle() })),
+        h('div', { style: { flex: 1 } }, E('right', { placeholder: 'Right column…', style: this.bodyStyle() }))
+      ),
+      this.pageLogo()
+    );
+  }
+
+  pgOverview(pg, E, f){
+    return h('div', { style: this.lightWrap(false) },
+      h('div', { style: { display: 'flex', gap: 64, marginTop: 8 } },
+        h('div', { style: { flex: 1 } }, E('left', { placeholder: 'Introduction…', style: this.bodyStyle() })),
+        h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column' } },
+          E('rightHeading', { tag: 'div', placeholder: 'Heading', style: { fontSize: 24, fontWeight: 800, color: '#0b0c10', marginBottom: 14 } }),
+          E('right', { placeholder: 'Points…', style: this.bodyStyle() }),
+          h('div', { style: { marginTop: 'auto', paddingTop: 24 } }, this.contactCard(pg, f, true))
+        )
+      ),
+      this.pageLogo()
+    );
+  }
+
+  contactCard(pg, f, grey){
+    const c = pg.contact || {};
+    return h('div', { style: { display: 'flex', gap: 20, alignItems: 'center', background: grey ? '#f1f1f2' : '#ffffff', borderRadius: 18, padding: '22px 26px', boxShadow: grey ? 'none' : '0 6px 30px rgba(15,18,40,.08)' } },
+      h(Photo, { src: c.photo, size: 74, onChange: (v) => this.updateNested(pg.id, 'contact', { photo: v }) }),
+      h('div', { style: { lineHeight: 1.45 } },
+        h(Editable, { html: c.name, onChange: (v) => this.updateNested(pg.id, 'contact', { name: v }), onFocusField: f, placeholder: 'Name — role', style: { fontWeight: 700, fontSize: 19, color: '#0b0c10' } }),
+        h(Editable, { html: c.email, onChange: (v) => this.updateNested(pg.id, 'contact', { email: v }), onFocusField: f, placeholder: 'email', style: { fontSize: 16, color: '#1d1f2a' } }),
+        h(Editable, { html: c.phone, onChange: (v) => this.updateNested(pg.id, 'contact', { phone: v }), onFocusField: f, placeholder: 'phone', style: { fontSize: 16, color: '#1d1f2a' } })
+      )
+    );
+  }
+
+  pgPricing(pg, E, f){
+    return h('div', { style: this.lightWrap(true) },
+      h('div', { style: { display: 'flex', gap: 56 } },
+        h('div', { style: { width: 420, flexShrink: 0 } },
+          E('heading', { tag: 'div', placeholder: 'Pricing', style: { fontSize: 52, fontWeight: 800, letterSpacing: '-0.02em', color: '#0b0c10', lineHeight: 1.05 } }),
+          h('div', { style: { marginTop: 28 } }, E('intro', { placeholder: 'Intro…', style: this.bodyStyle() }))
+        ),
+        h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', gap: 16 } },
+          (pg.cards || []).map((c, ci) => h('div', { key: c.id, style: { position: 'relative', background: '#fff', borderRadius: 20, padding: '20px 26px', boxShadow: '0 6px 30px rgba(15,18,40,.06)' } },
+            h(Editable, { html: c.title, onChange: (v) => this.updateCard(pg.id, c.id, { title: v }), onFocusField: f, placeholder: 'Work package', style: { fontWeight: 700, fontSize: 21, color: '#0b0c10', marginBottom: 6 } }),
+            h(Editable, { html: c.body, onChange: (v) => this.updateCard(pg.id, c.id, { body: v }), onFocusField: f, placeholder: 'Details…', style: { fontSize: 16, lineHeight: 1.5, color: '#1d1f2a' } }),
+            h('button', { className: 'tbtn no-print', title: 'Remove card', onClick: () => this.removeCard(pg.id, c.id),
+              style: { position: 'absolute', top: 12, right: 12, width: 24, height: 24, borderRadius: 6, border: 'none', cursor: 'pointer', background: '#f2f2f3', color: '#9098a8', fontSize: 13 } }, '✕')
+          )),
+          h('button', { className: 'tbtn no-print', onClick: () => this.addCard(pg.id),
+            style: { alignSelf: 'flex-start', padding: '8px 14px', borderRadius: 10, border: '1.5px dashed #c7cad6', background: 'transparent', color: '#6b70de', cursor: 'pointer', fontWeight: 600, fontSize: 14, fontFamily: 'inherit' } }, '+ Add work package'),
+          h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, background: 'linear-gradient(110deg,#3a5be8,#7b5ce0)', borderRadius: 20, padding: '20px 28px', marginTop: 4 } },
+            h(Editable, { html: pg.totalLabel, onChange: (v) => this.updatePage(pg.id, { totalLabel: v }), onFocusField: f, placeholder: 'Total', style: { fontWeight: 700, fontSize: 21, color: '#fff' } }),
+            h(Editable, { html: pg.totalValue, onChange: (v) => this.updatePage(pg.id, { totalValue: v }), onFocusField: f, placeholder: '€0,-', style: { fontWeight: 700, fontSize: 21, color: '#fff', textAlign: 'right' } })
+          )
+        )
+      )
+    );
+  }
+  updateCard(pid, cid, patch){ this.setProposal(p => ({ ...p, pages: p.pages.map(pg => pg.id !== pid ? pg : { ...pg, cards: pg.cards.map(c => c.id === cid ? { ...c, ...patch } : c) }) })); }
+  addCard(pid){ this.setProposal(p => ({ ...p, pages: p.pages.map(pg => pg.id !== pid ? pg : { ...pg, cards: [...pg.cards, { id: uid(), title: 'New work package', body: '<ul><li>Description</li></ul>' }] }) })); }
+  removeCard(pid, cid){ this.setProposal(p => ({ ...p, pages: p.pages.map(pg => pg.id !== pid ? pg : { ...pg, cards: pg.cards.filter(c => c.id !== cid) }) })); }
+
+  pgContact(pg, E, f){
+    const c = pg.contact || {};
+    return h('div', { style: this.lightWrap(true) },
+      h('div', { style: { display: 'flex', gap: 56 } },
+        h('div', { style: { width: 430, flexShrink: 0 } },
+          E('heading', { tag: 'div', placeholder: 'Questions?', style: { fontSize: 52, fontWeight: 800, letterSpacing: '-0.02em', color: '#0b0c10', lineHeight: 1.05 } }),
+          h('div', { style: { marginTop: 22 } }, E('body', { placeholder: 'Message…', style: this.bodyStyle() }))
+        ),
+        h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', gap: 20, paddingTop: 6 } },
+          this.contactCard(pg, f, false),
+          h('div', { style: { background: '#fff', borderRadius: 18, padding: '22px 26px', boxShadow: '0 6px 30px rgba(15,18,40,.08)' } },
+            E('addressTitle', { tag: 'div', placeholder: 'Or visit us:', style: { fontWeight: 700, fontSize: 17, color: '#0b0c10', marginBottom: 6 } }),
+            E('address', { placeholder: 'Address…', style: { fontSize: 16, lineHeight: 1.5, color: '#1d1f2a' } })
+          )
+        )
+      ),
+      this.pageLogo()
+    );
+  }
+}
+
+/* ---------- small chrome helpers ---------- */
+function pageLabel(pg){
+  if (pg.type === 'cover') return strip(pg.title) || 'Cover';
+  if (pg.heading) return strip(pg.heading);
+  if (pg.rightHeading) return 'Overview';
+  return TEMPLATES[pg.type].name;
+}
+function strip(s){ return (s || '').replace(/<[^>]+>/g, '').trim(); }
+
+function fmtBtn(label, title, fn, extra){
+  return h('button', { className: 'tbtn', title, onMouseDown: (e) => { e.preventDefault(); }, onClick: fn,
+    style: { minWidth: 34, height: 32, padding: '0 8px', borderRadius: 8, border: '1px solid #2b2d43', background: '#171826', color: '#d8d9e8', cursor: 'pointer', fontSize: 13, fontFamily: 'inherit', ...(extra || {}) } }, label);
+}
+function ghostBtn(label, fn){
+  return h('button', { className: 'tbtn', onClick: fn,
+    style: { height: 34, padding: '0 14px', borderRadius: 9, border: '1px solid #2b2d43', background: 'transparent', color: '#d8d9e8', cursor: 'pointer', fontSize: 13, fontWeight: 500, fontFamily: 'inherit' } }, label);
+}
+function primaryBtn(label, fn){
+  return h('button', { className: 'tbtn', onClick: fn,
+    style: { height: 34, padding: '0 16px', borderRadius: 9, border: 'none', background: '#6b70de', color: '#fff', cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: 'inherit' } }, label);
+}
+function labelBtn(label, onFile){
+  return h('label', { className: 'tbtn',
+    style: { height: 34, padding: '0 14px', borderRadius: 9, border: '1px solid #2b2d43', background: 'transparent', color: '#d8d9e8', cursor: 'pointer', fontSize: 13, fontWeight: 500, display: 'inline-flex', alignItems: 'center' } },
+    label, h('input', { type: 'file', accept: 'application/json,.json', onChange: onFile, style: { display: 'none' } }));
+}
+
+/* ---------- mini thumbnails for picker ---------- */
+function miniThumb(type){
+  const base = { width: '100%', height: '100%', position: 'relative' };
+  if (type === 'cover') return h('div', { style: { ...base, background: 'linear-gradient(120deg,#3b5be9,#9466f2)' } }, h('div', { style: { position: 'absolute', left: 6, bottom: 8, width: 28, height: 4, background: '#fff', borderRadius: 2 } }), h('div', { style: { position: 'absolute', left: 6, bottom: 15, width: 20, height: 3, background: '#ffffffcc', borderRadius: 2 } }));
+  const grey = (type === 'pricing' || type === 'contact');
+  const dot = (l, t, w) => h('div', { style: { position: 'absolute', left: l, top: t, width: w, height: 2.4, background: '#c9ccd6', borderRadius: 2 } });
+  const card = (l, t, w, hh) => h('div', { style: { position: 'absolute', left: l, top: t, width: w, height: hh, background: '#fff', borderRadius: 3, boxShadow: 'inset 0 0 0 1px #00000010' } });
+  const kids = [ h('div', { key: 'hd', style: { position: 'absolute', left: 6, top: 6, width: 18, height: 4, background: '#16171d', borderRadius: 2 } }) ];
+  if (type === 'oneCol'){ kids.push(dot(6, 16, 22), dot(6, 21, 18), dot(6, 26, 20)); }
+  if (type === 'twoCol'){ kids.push(dot(6, 16, 18), dot(6, 21, 15), dot(31, 16, 18), dot(31, 21, 15)); }
+  if (type === 'overview'){ kids[0] = null; kids.push(dot(6, 8, 18), dot(6, 13, 15), card(30, 7, 20, 14)); }
+  if (type === 'pricing'){ kids.push(card(28, 6, 22, 7), card(28, 15, 22, 7), h('div', { key: 'tot', style: { position: 'absolute', left: 28, top: 24, width: 22, height: 5, background: 'linear-gradient(90deg,#3a5be8,#7b5ce0)', borderRadius: 2 } })); }
+  if (type === 'contact'){ kids.push(dot(6, 16, 16), card(30, 8, 20, 9), card(30, 20, 20, 9)); }
+  return h('div', { style: { ...base, background: grey ? '#eceef3' : '#fff' } }, kids.filter(Boolean));
+}
+const tbWrap = { display: 'flex', alignItems: 'center', gap: 14, padding: '11px 18px', background: '#11121d', borderBottom: '1px solid #1c1d2b', flexShrink: 0 };
+const sbWrap = { width: 248, flexShrink: 0, background: '#0f1019', borderRight: '1px solid #1c1d2b', display: 'flex', flexDirection: 'column', minHeight: 0 };
+
+</script>
+</body>
+</html>

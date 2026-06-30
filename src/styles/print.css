@@ -1,0 +1,33 @@
+/* Print route + Puppeteer PDF rules. One page == one 1320x743 slot. */
+.print-root {
+  background: #ffffff;
+}
+.print-page {
+  width: 1320px;
+  height: 743px;
+  position: relative;
+  overflow: hidden;
+  break-after: page;
+  page-break-after: always;
+}
+.print-page:last-child {
+  break-after: auto;
+  page-break-after: auto;
+}
+
+@page {
+  size: 1320px 743px;
+  margin: 0;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  html, body {
+    margin: 0 !important;
+    background: #fff !important;
+  }
+  .edt:empty:before { content: '' !important; }
+}

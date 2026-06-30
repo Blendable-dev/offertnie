@@ -1,0 +1,51 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter-VariableFont_opsz_wght.ttf') format('truetype-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter-Italic-VariableFont_opsz_wght.ttf') format('truetype-variations');
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; padding: 0; height: 100%; }
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: #0c0d16;
+  color: #f5f6ff;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* contentEditable inline editor */
+.edt { outline: none; }
+.edt:focus { outline: 2px solid rgba(107, 112, 222, .55); outline-offset: 3px; border-radius: 3px; }
+.edt:empty:before { content: attr(data-ph); color: #b8bcc9; pointer-events: none; }
+.edt ul { margin: .25em 0; padding-left: 1.15em; }
+.edt ol { margin: .25em 0; padding-left: 1.25em; }
+.edt li { margin: .18em 0; }
+.edt p { margin: 0 0 .55em 0; }
+.edt p:last-child { margin-bottom: 0; }
+.edt b, .edt strong { font-weight: 700; }
+
+/* static (non-editable) rich text — same spacing as the editor */
+.rt ul { margin: .25em 0; padding-left: 1.15em; }
+.rt ol { margin: .25em 0; padding-left: 1.25em; }
+.rt li { margin: .18em 0; }
+.rt p { margin: 0 0 .55em 0; }
+.rt p:last-child { margin-bottom: 0; }
+.rt b, .rt strong { font-weight: 700; }
+
+/* scrollbars */
+.scroll::-webkit-scrollbar { width: 12px; height: 12px; }
+.scroll::-webkit-scrollbar-thumb { background: #2b2d43; border-radius: 8px; border: 3px solid #0c0d16; }
+.scroll::-webkit-scrollbar-track { background: transparent; }
+
+.tbtn { transition: background .12s, color .12s, filter .12s; }
+.pagelink { transition: background .12s; }
+.btn-reset { font-family: inherit; cursor: pointer; }

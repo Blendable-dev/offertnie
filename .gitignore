@@ -1,0 +1,8 @@
+node_modules
+dist
+.DS_Store
+*.log
+
+# scratch proposals / rendered PDFs (keep the folder, ignore its contents)
+/temp/*
+!/temp/.gitkeep
