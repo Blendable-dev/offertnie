@@ -25,7 +25,7 @@ export default function PricingPage({ page, editable = true, onChange, onFocusFi
         </div>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
           {cards.map((c) => (
-            <div key={c.id} style={cardStyle}>
+            <div key={c.id} className="pcard" style={cardStyle}>
               <Editable editable={editable} html={c.title} onChange={(v) => updateCard(c.id, { title: v })} onFocusField={onFocusField} placeholder="Work package" style={{ fontWeight: 700, fontSize: 21, color: t.ink, marginBottom: 6 }} />
               <Editable editable={editable} html={c.body} onChange={(v) => updateCard(c.id, { body: v })} onFocusField={onFocusField} placeholder="Details…" style={{ fontSize: 16, lineHeight: 1.5, color: t.body }} />
               {editable && (
