@@ -19,6 +19,7 @@ export function ContactCard({ contact, onChange, onFocusField, editable, grey })
   const setContact = (sub) => onChange({ contact: { ...c, ...sub } });
   return (
     <div
+      className="pcard"
       style={{
         display: 'flex',
         gap: 20,
