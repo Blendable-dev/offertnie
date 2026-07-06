@@ -1,12 +1,13 @@
 import Editable from '../components/Editable.jsx';
 import { useBrand } from '../brands/BrandContext.jsx';
 import { lightWrap, headingStyle, bodyStyle } from './styles.js';
-import { ContactCard } from './parts.jsx';
+import { ContactCard, PageLogo } from './parts.jsx';
 
 export default function ContactPage({ page, editable = true, onChange, onFocusField }) {
   const { theme: t } = useBrand();
   return (
     <div style={lightWrap(t, true)}>
+      <PageLogo />
       <div style={{ display: 'flex', gap: 56 }}>
         <div style={{ width: 430, flexShrink: 0 }}>
           <Editable editable={editable} tag="div" html={page.heading} onChange={(v) => onChange({ heading: v })} onFocusField={onFocusField} placeholder="Questions?" style={headingStyle(t)} />
