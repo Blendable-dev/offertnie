@@ -16,7 +16,7 @@ export default function ContactPage({ page, editable = true, onChange, onFocusFi
         </div>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20, paddingTop: 6 }}>
           <ContactCard contact={page.contact} onChange={onChange} onFocusField={onFocusField} editable={editable} />
-          <div style={{ background: t.card.bg, borderRadius: t.contactCard.radius, padding: '22px 26px', boxShadow: t.contactCard.shadow, border: t.contactCard.border }}>
+          <div className="pcard" style={{ background: t.card.bg, borderRadius: t.contactCard.radius, padding: '22px 26px', boxShadow: t.contactCard.shadow, border: t.contactCard.border }}>
             <Editable editable={editable} tag="div" html={page.addressTitle} onChange={(v) => onChange({ addressTitle: v })} onFocusField={onFocusField} placeholder="Or visit us:" style={{ fontWeight: 700, fontSize: 17, color: t.ink, marginBottom: 6 }} />
             <Editable editable={editable} html={page.address} onChange={(v) => onChange({ address: v })} onFocusField={onFocusField} placeholder="Address…" style={{ fontSize: 16, lineHeight: 1.5, color: t.body }} />
           </div>
