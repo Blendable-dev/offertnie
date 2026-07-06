@@ -30,4 +30,12 @@
     background: #fff !important;
   }
   .edt:empty:before { content: '' !important; }
+  /* Blurred box-shadows export as a luminosity soft-mask that macOS CoreGraphics
+     (Preview.app / Quartz) renders as a hard, semi-transparent grey block instead
+     of a soft shadow. In the PDF, swap the shadow for a crisp hairline border that
+     rasterizes identically in every viewer. Screen/editor rendering is untouched. */
+  .pcard {
+    box-shadow: none !important;
+    border: 1px solid rgba(15, 18, 40, 0.1) !important;
+  }
 }
